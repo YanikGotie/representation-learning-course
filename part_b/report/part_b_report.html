@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Part B: Contrastive learning on Tiny-ImageNet</title>
+<style>
+  @page { size: A4; margin: 11mm 12.5mm 11mm 12.5mm; }
+  :root { --ink: #111; --muted: #555; --rule: #bbb; --accent: #2a78d6; }
+  html { background: #fff; }
+  body { font-family: "Charter", "Georgia", serif; font-size: 9pt; line-height: 1.26; color: var(--ink);
+         margin: 0; background: #fff; }
+  h1 { font-size: 14.5pt; margin: 0 0 1mm 0; }
+  .byline { color: var(--muted); font-size: 8.8pt; margin-bottom: 2.5mm; }
+  h2 { font-size: 10.4pt; margin: 2.2mm 0 0.8mm 0; border-bottom: 0.6pt solid var(--rule); padding-bottom: 0.5mm; }
+  h3 { font-size: 9.8pt; margin: 2mm 0 0.6mm 0; }
+  p { margin: 0 0 1.4mm 0; text-align: justify; hyphens: auto; }
+  ul { margin: 0 0 1.4mm 0; padding-left: 4.5mm; }
+  li { margin: 0 0 0.6mm 0; text-align: justify; }
+  table { border-collapse: collapse; font-size: 7.5pt; line-height: 1.22; margin: 1mm 0 1.6mm 0; width: 100%; }
+  th, td { white-space: nowrap; padding: 0.35mm 1.1mm; text-align: center; border-bottom: 0.4pt solid #ddd; }
+  th { border-bottom: 0.8pt solid #888; font-weight: 600; }
+  td:first-child, th:first-child { text-align: left; }
+  tr.sep td { border-top: 0.8pt solid #888; }
+  .b { font-weight: 700; }
+  .cap { font-size: 7.6pt; color: #333; margin: 0.6mm 0 2mm 0; text-align: justify; }
+  .cap b { color: var(--ink); }
+  figure { margin: 1mm 0 0 0; break-inside: avoid; }
+  figure img { width: 100%; display: block; }
+  .row { display: flex; gap: 4mm; align-items: flex-start; break-inside: avoid; }
+  table { break-inside: avoid; }
+  .row > * { flex: 1; min-width: 0; }
+  .eq { text-align: center; margin: 0.8mm 0 1.2mm 0; font-style: italic; }
+  .small { font-size: 8pt; }
+  .page-break { break-before: page; }
+  code { font-family: "Menlo", monospace; font-size: 7.8pt; }
+  .refs p { font-size: 8pt; margin-bottom: 0.8mm; text-align: left; }
+</style>
+</head>
+<body>
+
+<h1>Part B: Contrastive learning on Tiny-ImageNet: losses, negatives and augmentations</h1>
+<div class="byline">Yanik · Representation Learning, midterm Part B · code, configs and logs:
+github.com/YanikGotie/representation-learning-course/tree/master/part_b · every number below is traced to a file in <code>results/</code></div>
+
+<p><b>Summary.</b> With the same encoder, data and protocols as Part A, SimCLR more than doubles the DAE's
+representation quality (Tiny-ImageNet k-NN 18.2% vs 7.1%), and on the CIFAR-100 transfer task it comes within one point of
+an encoder trained with all Tiny-ImageNet labels. NT-Xent beats NT-Logistic and the margin triplet loss by 1–2
+points without negative mining, and the reason is visible in how each loss spreads its gradient over the negatives.
+In the augmentation ablation, crop is the only augmentation that works on its own and crop + colour jitter is the
+best recipe. Retrained in the full setting, it beats SimCLR's default recipe by 2 points on Tiny-ImageNet.</p>
+
+<h2>1. Methods</h2>
+<p><b>Shared with Part A.</b> Splits (train 90k / validation 10k held out of the train set, used for all choices /
+test = official val 10k), the encoder f<sub>θ</sub> = Conv(3→32, s2)–ReLU–Conv(32→64, s2)–ReLU–Linear(16384→256),
+the frozen protocols (k-NN: cosine, k = 20, weighted vote; linear probe on standardized h with 1/10/100% of the
+labels, weight decay chosen on validation) and the CIFAR-100 transfer set (32→64 px). <code>part_b/</code> is a
+copy of <code>part_a/</code>; every run is <code>train.py</code> with its own config, seed 42.</p>
+<p><b>SimCLR (B1).</b> Two views per image; projector g = Linear(256→512)–ReLU–Linear(512→128); the loss sees
+ẑ = g(h)/‖g(h)‖, and we evaluate h. In a batch of N images every anchor i has its positive j and the same
+2N−2 negatives N(i) in all three losses; s<sub>ik</sub> = ẑ<sub>i</sub>·ẑ<sub>k</sub>.</p>
+<div class="eq">NT-Xent: ℓ<sub>i</sub> = −log [ e<sup>s<sub>ij</sub>/τ</sup> / Σ<sub>k≠i</sub> e<sup>s<sub>ik</sub>/τ</sup> ]
+&nbsp;·&nbsp; NT-Logistic: ℓ<sub>i</sub> = −log σ(s<sub>ij</sub>/τ) − (1/|N(i)|) Σ<sub>k∈N(i)</sub> log σ(−s<sub>ik</sub>/τ)
+&nbsp;·&nbsp; Triplet: ℓ<sub>i</sub> = (1/|N(i)|) Σ<sub>k∈N(i)</sub> max(0, s<sub>ik</sub> − s<sub>ij</sub> + m)</div>
+<p>Fixed for every loss: SimCLR's default views (crop 0.08–1 + flip, colour jitter s = 1 with p 0.8, grayscale
+p 0.2, Gaussian blur σ 0.1–2 with p 0.5, 7-px kernel), batch 256, AdamW lr 1e-3, wd 1e-4, cosine schedule, 16-bit
+mixed precision (similarities in float32), checkpoint with the best validation k-NN. Only τ (NT-Xent, NT-Logistic)
+or m (triplet) was tuned, in a <i>proxy setting</i> (150 images/class, 30 epochs, validation k-NN), then each loss
+was trained in the <i>full setting</i> (90k images, 100 epochs). <b>Collapse check:</b> on 10k validation images
+(two fixed views) we report alignment E‖ẑ−ẑ′‖² and uniformity log E e<sup>−2‖ẑ−ẑ′‖²</sup> (Wang &amp; Isola,
+2020), and the per-dimension std of ẑ, which is 1/√128 = 0.088 for vectors spread evenly over the sphere and 0 at
+collapse.</p>
+<p><b>Augmentation ablation (B2).</b> Pool of five, all applied on the GPU: <i>crop + flip</i> (the views must agree
+on parts of the object, not on the whole frame); <i>colour jitter</i> (crops of one image share a colour histogram,
+a shortcut); <i>grayscale</i> (removes colour entirely); <i>blur</i> (removes fine texture as a matching cue);
+<i>cutout</i>, a 16–32 px grey square (DeVries &amp; Taylor, 2017; occlusion: the views must agree from different visible parts; not in SimCLR).
+NT-Xent at its tuned τ, proxy setting, each augmentation alone and every pair (15 runs), each applied with
+probability 1 so that a cell measures the augmentation itself, plus all five and the SimCLR default. Examples
+are in Fig. A1.</p>
+
+<h2>2. B1: Three contrastive losses</h2>
+<div class="row">
+<figure style="flex:1.05"><img src="../results/figures/b1_tau_curves.png">
+<p class="cap"><b>Figure 1.</b> Proxy setting. Top: validation k-NN top-1 vs τ (log scale) and vs m. Bottom:
+per-dimension std of ẑ relative to the evenly spread value (collapse check).</p></figure>
+<div>
+<p><b>Tuning.</b> NT-Xent peaks at <b>τ = 0.05</b> (12.8%; the grid was extended to 0.02 so the peak is
+bracketed), NT-Logistic at <b>τ = 0.2</b> (9.8%) and the triplet at <b>m = 0.1</b> (10.4%; 0.25 gives 10.0%).
+Small τ and small m are the settings that concentrate on hard negatives (Section 2.2), and both also reduce the spread:
+at τ = 0.02 the std of ẑ halves to 0.045 and at m = 0.1 it is 0.062. That is partial dimensional collapse, not
+full collapse.</p>
+<p><b>Results (Table 1).</b> NT-Xent is the best loss on every protocol and both datasets (Tiny-ImageNet k-NN
+18.2 vs 16.6 / 17.1; LP 22.8 vs 20.9 / 20.9). All three are 2.3–2.6× the DAE of Part A on Tiny-ImageNet k-NN.
+On CIFAR-100 the SimCLR encoders are within 0.4–2.9 points of the <i>supervised</i> encoder (k-NN 33.7 vs 34.1),
+although on Tiny-ImageNet itself the supervised encoder leads by 9 points. Labels make features specific to the
+source classes; the contrastive objective does not, so its features transfer better.</p>
+<p><b>No collapse.</b> Every full-setting model has a std of ẑ of 0.075–0.088 (smallest dimension ≥ 0.05).
+The triplet is the least spread (0.075, uniformity −2.71) but has the tightest positives (alignment 0.56);
+NT-Logistic is the most uniform (−3.81) with the loosest positives (0.87). NT-Xent balances the two (Fig. A2).</p>
+</div></div>
+
+<table>
+<tr><th rowspan="2">Test top-1 (%)</th><th colspan="4">Tiny-ImageNet</th><th colspan="4">CIFAR-100 (transfer)</th><th rowspan="2">align. ↓</th><th rowspan="2">unif. ↓</th><th rowspan="2">std ẑ</th></tr>
+<tr><th>k-NN</th><th>LP 1%</th><th>LP 10%</th><th>LP 100%</th><th>k-NN</th><th>LP 1%</th><th>LP 10%</th><th>LP 100%</th></tr>
+<tr><td>NT-Xent (τ = 0.05)</td><td class="b">18.2</td><td class="b">5.9</td><td class="b">17.1</td><td class="b">22.8</td><td class="b">33.7</td><td>12.2</td><td class="b">28.7</td><td class="b">36.5</td><td>0.76</td><td>−3.42</td><td>0.084</td></tr>
+<tr><td>NT-Logistic (τ = 0.2)</td><td>16.6</td><td>5.6</td><td>15.4</td><td>20.9</td><td>31.6</td><td class="b">12.3</td><td>27.8</td><td>35.3</td><td>0.87</td><td>−3.81</td><td>0.088</td></tr>
+<tr><td>Margin triplet (m = 0.1)</td><td>17.1</td><td class="b">5.9</td><td>15.8</td><td>20.9</td><td>31.2</td><td>11.6</td><td>26.7</td><td>33.5</td><td>0.56</td><td>−2.71</td><td>0.075</td></tr>
+<tr class="sep"><td>NT-Xent, best recipe (B2)</td><td class="b">20.2</td><td class="b">7.1</td><td class="b">18.8</td><td class="b">25.2</td><td>32.8</td><td class="b">13.3</td><td class="b">30.4</td><td class="b">37.1</td><td>0.91</td><td>−3.37</td><td>0.084</td></tr>
+<tr class="sep"><td>DAE (Part A)</td><td>7.1</td><td>2.3</td><td>5.6</td><td>9.4</td><td>20.1</td><td>7.0</td><td>14.5</td><td>21.3</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>Random init / raw pixels</td><td>4.4 / 6.1</td><td>2.1 / 2.1</td><td>4.2 / 4.0</td><td>7.1 / 7.6</td><td>17.3 / 18.6</td><td>6.3 / 7.2</td><td>13.6 / 12.3</td><td>19.9 / 18.9</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>Supervised, frozen (100% labels)</td><td>27.0</td><td>13.6</td><td>24.4</td><td>29.0</td><td>34.1</td><td>14.2</td><td>29.0</td><td>37.8</td><td>–</td><td>–</td><td>–</td></tr>
+</table>
+<p class="cap" style="margin-top:-0.6mm"><b>Table 1.</b> Full setting. LP = linear probe with the given fraction
+of labels; best of the three losses in bold in the top block, best unsupervised overall in bold in the second.
+Alignment, uniformity and the std of ẑ are computed on validation images. The supervised encoder saw all
+Tiny-ImageNet labels: an upper reference. Top-5 numbers: Table A3.</p>
+
+<h3>2.2 How the losses weight hard negatives</h3>
+<figure><img src="../results/figures/b1_hard_negatives.png" style="width:88%; margin:0 auto"></figure>
+<p class="cap"><b>Figure 2.</b> Share of the total push on the negatives (|∂ℓ/∂s<sub>ik</sub>| summed over a fraction of
+the negatives, hardest first, averaged over 2048 anchors from 4 batches of 256 validation images). Left: the trained NT-Xent model's similarities,
+weighted with its own τ = 0.05 and replayed at larger τ. Right: each trained model with its own loss.
+Dotted: every negative weighted equally.</p>
+<p><b>τ sets how hard the negatives are.</b> The NT-Xent gradient on a negative is
+∂ℓ<sub>i</sub>/∂s<sub>ik</sub> = p<sub>ik</sub>/τ with p<sub>ik</sub> = softmax<sub>k</sub>(s<sub>ik</sub>/τ): each
+negative is pushed in proportion to e<sup>s<sub>ik</sub>/τ</sup>, so a lower τ moves the gradient onto the
+negatives that are most similar to the anchor. In the trained model at τ = 0.05 the hardest 1% of negatives receive
+<b>58%</b> of the push and the hardest 10% receive <b>93%</b>. The same similarities at τ = 1 give the hardest 10% only
+13%, close to the uniform 10% (Fig. 2, left). The loss mines hard negatives by itself, and τ sets how hard.
+Too low a τ hurts (12.2% at 0.02): the hardest negatives in a 256-image batch of 200 classes are often the same
+class, and pushing them away breaks semantic structure (the uniformity–tolerance trade-off of Wang &amp; Liu, 2021).
+The low uniformity at τ = 0.02 (−1.01) shows that the spread is lost.</p>
+<p><b>Why SimCLR needed semi-hard mining for the other two.</b> Neither loss has a softmax across the negatives,
+so each negative is weighted on its own. For <i>NT-Logistic</i> the weight is σ(s<sub>ik</sub>/τ)/τ. Negatives have
+mean similarity 0.00 and the hardest one 0.58, so at τ = 0.2 the weights differ by less than 2× and the hardest 10%
+get 16% of the push, almost uniform. The gradient is spread over the 510 negatives, most of which are already far
+away. For the <i>triplet</i> loss a negative gets a gradient only inside the margin
+(s<sub>ik</sub> &gt; s<sub>ij</sub> − m). At m = 0.1 only <b>5.8%</b> of negatives qualify and <b>27%</b> of anchors get
+no push at all. When it does push, it is concentrated (Fig. 2, right), but on few anchors. Semi-hard mining (Schroff et al., 2015) picks
+the negatives that carry information for NT-Logistic and replaces the hinge's on/off decision for the triplet. SimCLR
+(Chen et al., 2020, Table 2) shows that it narrows, but does not close, the gap to NT-Xent. Without mining we
+see the same ordering (Table 1).</p>
+<p><b>Why the margin exists, and its value.</b> With m = 0 the loss is zero whenever s<sub>ij</sub> ≥ s<sub>ik</sub>,
+which a collapsed embedding (all ẑ equal, s ≡ 1) satisfies, so collapse would be a global minimum. With m &gt; 0
+collapse costs exactly m per anchor, and the loss demands that the positive be closer than every negative by a
+margin. On cosine similarities in [−1, 1] a large m keeps almost every negative active, which removes any
+focus on hard ones; m = 1 is the worst setting (7.3%). A small m focuses the loss but gives fewer gradients and
+less spread (std 0.062 at m = 0.1 vs 0.085 at 0.25). We would use m ≈ 0.1–0.25 on this scale. 0.1 was best by
+0.4 points, which is within noise, while 0.25 keeps the embedding fully spread.</p>
+<p><b>Batch 64 vs 256</b> (proxy, tuned τ / m; Fig. A3). Triplet −0.90 points, NT-Xent −0.48, NT-Logistic +0.09.
+The <b>triplet loss is the most sensitive</b>: with 126 instead of 510 negatives even fewer fall inside the margin,
+so even more anchors get no gradient. NT-Xent loses the hardest negatives in its softmax. NT-Logistic averages
+over its negatives, and that average hardly changes with fewer samples. Caveat: one seed, gaps under 1 point,
+and batch 64 also means 4× more steps per epoch at the same learning rate.</p>
+
+<h2 class="page-break">3. B2: Which augmentations matter?</h2>
+<div class="row">
+<figure style="flex:0.8"><img src="../results/figures/b2_heatmap.png">
+<p class="cap"><b>Figure 3.</b> Validation k-NN top-1 (%) for each augmentation alone (diagonal) and every pair, each at
+probability 1 (NT-Xent, τ = 0.05, proxy setting); cf. SimCLR Fig. 5.</p></figure>
+<div style="flex:1.2">
+<p><b>Crop is necessary.</b> Crop alone gives 11.7%; colour jitter, grayscale or blur alone give 4.2–6.7%, barely above
+the 4.4% the random encoder gets on the test set. Without crop, the two views are pixel-aligned copies of the same
+scene, and the encoder matches them by layout: the contrastive task becomes trivial (validation pair
+accuracy 98–100% for colour, gray, blur and cutout alone, vs 80% for crop alone) and teaches nothing. Cutout is the
+only non-crop augmentation that helps on its own (9.4%), because it also changes which part of the image is visible.</p>
+<p><b>Crop + colour is the best recipe (13.7%)</b>, as in SimCLR. Crops of one image share a colour histogram, so
+the encoder can match crops by colour alone. Jitter removes that shortcut, and the pair task becomes hard (pair
+accuracy 37%). Crop + cutout matches crop alone (11.7%), and crop + blur (10.6%) and crop + gray (9.9%) are
+<i>worse</i> than crop alone. At probability 1 both views are always gray or blurred, so the encoder is never
+trained on the colour or detail that the evaluation uses. The same explains why <b>all five</b> at once (7.5%) is far
+below SimCLR's default with probabilities &lt; 1 (12.8%): the views share too little (pair accuracy 19%).</p>
+<p><b>Full setting.</b> The best recipe (crop + colour), trained with the best loss (NT-Xent), beats the default
+recipe on Tiny-ImageNet by <b>+2.0</b> k-NN and <b>+2.4</b> LP points (Table 1, Fig. A4). On CIFAR-100 the gain
+mostly disappears: LP +0.6, k-NN −0.9. The recipe was chosen on Tiny-ImageNet validation, and part of its gain does
+not transfer. The default recipe's grayscale and blur make features robust to changes that CIFAR's upsampled
+32-px images bring.</p>
+</div></div>
+
+<div class="row">
+<figure style="flex:0.85"><img src="../results/figures/b2_invariance.png">
+<p class="cap"><b>Figure 4.</b> Invariance of h to each augmentation, (cos(h(x), h(x̃)) − c) / (1 − c), with c the mean
+cosine of two different images: 1 = h ignores it, 0 = it changes h as much as a different image does. 2000 validation
+images, each augmentation at p = 1.</p></figure>
+<div style="flex:1.15">
+<p><b>What the encoder learns to ignore.</b> The default-recipe NT-Xent encoder has learned to ignore <b>colour</b>
+(0.93; the random encoder is 0.68) and largely occlusion (0.92) and grayscale (0.86). Crop changes h the most (0.55):
+the encoder keeps <i>what</i> part of the scene is visible, as it should. The invariances are those the encoder was
+trained for: the crop + colour encoder never saw grayscale or blur, and its invariance to them is far lower (0.52 and
+0.64 vs 0.86 and 0.75), even though it is more accurate. The DAE of Part A is the opposite: almost blind to blur (0.98)
+but sensitive to colour (0.69). Its h is a low-frequency colour-and-layout summary, as Part A's retrieval showed. Even a random
+encoder is fairly blur-invariant (0.90), so that invariance comes from the strided architecture and not from training.</p>
+<p><b>Limitations.</b> One seed per run (gaps under 1 point are not conclusive), τ / m and the recipe were selected in
+a 30-epoch proxy setting, and the small two-layer encoder caps everything (t-SNE silhouettes stay slightly negative for
+every model; Fig. A5). <b>Next.</b> Three seeds for the closest comparisons; semi-hard mining for NT-Logistic and the
+triplet, to test whether it closes the gap to NT-Xent; the ablation with the transformation on one branch only and with
+p &lt; 1 for grayscale and blur; and a deeper encoder, to see whether the loss ranking holds.</p>
+</div></div>
+
+<div class="refs">
+<h2>References</h2>
+<p>Chen, Kornblith, Norouzi &amp; Hinton (2020). A simple framework for contrastive learning of visual representations (SimCLR). ICML.</p>
+<p>Wang &amp; Isola (2020). Understanding contrastive representation learning through alignment and uniformity on the hypersphere. ICML.</p>
+<p>Wang &amp; Liu (2021). Understanding the behaviour of contrastive loss. CVPR.</p>
+<p>Schroff, Kalenichenko &amp; Philbin (2015). FaceNet: a unified embedding for face recognition and clustering. CVPR.</p>
+<p>DeVries &amp; Taylor (2017). Improved regularization of convolutional neural networks with Cutout. arXiv:1708.04552.</p>
+</div>
+
+<div class="page-break"></div>
+<h2>Appendix</h2>
+<figure><img src="../results/figures/b2_aug_examples.png" style="width:88%; margin:0 auto"></figure>
+<p class="cap"><b>Figure A1.</b> Four validation images: each augmentation alone (p = 1), and two views from the
+SimCLR default recipe and from the best recipe (crop + colour, p = 1).</p>
+
+<div class="row">
+<figure><img src="../results/figures/b1_align_uniform.png">
+<p class="cap"><b>Figure A2.</b> Alignment vs uniformity (lower is better for both) for every pretraining run.</p></figure>
+<figure><img src="../results/figures/b1_batch_size.png">
+<p class="cap"><b>Figure A3.</b> Validation k-NN at batch 256 vs 64, each loss at its tuned τ / m (proxy setting).</p></figure>
+<figure><img src="../results/figures/b2_recipe.png">
+<p class="cap"><b>Figure A4.</b> SimCLR default vs best recipe, NT-Xent, full setting, test top-1.</p></figure>
+</div>
+
+<p class="small"><b>Table A1.</b> τ / m sweep, proxy setting (validation k-NN top-1 %, std of ẑ).
+NT-Xent τ 0.02 / 0.05 / 0.1 / 0.2 / 0.5 / 1: 12.2 / <b>12.8</b> / 11.6 / 9.6 / 7.4 / 7.0 (std 0.045 / 0.072 / 0.087 / 0.087 / 0.087 / 0.087).
+NT-Logistic τ 0.05 / 0.1 / 0.2 / 0.5 / 1: 7.2 / 9.0 / <b>9.8</b> / 8.0 / 7.4 (std 0.088 throughout; smallest dimension 0.028 at τ = 1).
+Triplet m 0.1 / 0.25 / 0.5 / 1: <b>10.4</b> / 10.0 / 8.7 / 7.3 (std 0.062 / 0.085 / 0.087 / 0.087).
+<b>Reproducibility check:</b> the ablation's <code>simclr_default</code> entry has the same config as the τ = 0.05 sweep run
+and gave identical numbers (12.76%).</p>
+
+<table>
+<tr><th>Hyperparameter</th><th>Value</th><th>Search range / note</th></tr>
+<tr><td>Encoder f<sub>θ</sub> (h)</td><td>Conv(3→32, s2)–Conv(32→64, s2)–Linear(16384→256)</td><td>fixed, as Part A</td></tr>
+<tr><td>Projector g (z)</td><td>Linear(256→512)–ReLU–Linear(512→128)</td><td>fixed; discarded after pretraining</td></tr>
+<tr><td>τ, NT-Xent</td><td class="b">0.05</td><td>{0.02, 0.05, 0.1, 0.2, 0.5, 1}</td></tr>
+<tr><td>τ, NT-Logistic</td><td class="b">0.2</td><td>{0.05, 0.1, 0.2, 0.5, 1}</td></tr>
+<tr><td>m, margin triplet (cosine)</td><td class="b">0.1</td><td>{0.1, 0.25, 0.5, 1}</td></tr>
+<tr><td>Augmentation recipe (NT-Xent)</td><td class="b">crop + colour, p = 1</td><td>5 singles, 10 pairs, all five, SimCLR default</td></tr>
+<tr><td>Batch size</td><td>256</td><td>64 as a second batch size (proxy)</td></tr>
+<tr><td>Optimizer</td><td>AdamW, lr 1e-3, weight decay 1e-4, cosine schedule</td><td>fixed, as Part A</td></tr>
+<tr><td>Epochs / images, proxy</td><td>30 / 150 per class (30k)</td><td>all sweeps; k-NN bank 100 per class</td></tr>
+<tr><td>Epochs / images, full</td><td>100 / 90k</td><td>final models; k-NN bank = full train split</td></tr>
+<tr><td>Epoch selection</td><td>best validation k-NN top-1</td><td>checked after every epoch</td></tr>
+<tr><td>Precision, seed</td><td>16-mixed (similarities in float32), 42</td><td>fixed</td></tr>
+<tr><td>k-NN</td><td>k = 20, cosine, similarity-weighted vote</td><td>fixed by the assignment</td></tr>
+<tr><td>Linear probe</td><td>AdamW + cosine, lr 1e-3, batch 512, 30 epochs (≥ 1500 steps), on standardized h</td><td>weight decay {0, 1e-4, 1e-3} on validation</td></tr>
+</table>
+<p class="cap" style="margin-top:-0.6mm"><b>Table A2.</b> All hyperparameters. Values in bold were chosen on the
+validation split; everything else was fixed before any run and is the same for every model.</p>
+
+<table>
+<tr><th rowspan="2">Test top-1 / top-5 (%)</th><th colspan="3">Tiny-ImageNet</th><th colspan="3">CIFAR-100 (transfer)</th></tr>
+<tr><th>LP 1%</th><th>LP 10%</th><th>LP 100%</th><th>LP 1%</th><th>LP 10%</th><th>LP 100%</th></tr>
+<tr><td>NT-Xent</td><td>5.9 / 17.7</td><td>17.1 / 37.7</td><td>22.8 / 46.9</td><td>12.2 / 32.1</td><td>28.7 / 57.6</td><td>36.5 / 65.4</td></tr>
+<tr><td>NT-Logistic</td><td>5.6 / 17.4</td><td>15.4 / 35.5</td><td>20.9 / 43.9</td><td>12.3 / 32.0</td><td>27.8 / 56.3</td><td>35.3 / 64.0</td></tr>
+<tr><td>Margin triplet</td><td>5.9 / 17.5</td><td>15.8 / 36.1</td><td>20.9 / 44.1</td><td>11.6 / 31.7</td><td>26.7 / 56.2</td><td>33.5 / 63.1</td></tr>
+<tr class="sep"><td>NT-Xent, best recipe</td><td>7.1 / 20.0</td><td>18.8 / 40.1</td><td>25.2 / 48.2</td><td>13.3 / 33.8</td><td>30.4 / 59.1</td><td>37.1 / 67.0</td></tr>
+<tr class="sep"><td>DAE (Part A)</td><td>2.3 / 8.6</td><td>5.6 / 16.8</td><td>9.4 / 24.9</td><td>7.0 / 20.9</td><td>14.5 / 34.4</td><td>21.3 / 45.5</td></tr>
+<tr><td>Random init</td><td>2.1 / 7.7</td><td>4.2 / 13.6</td><td>7.1 / 20.1</td><td>6.3 / 19.5</td><td>13.6 / 34.0</td><td>19.9 / 43.6</td></tr>
+<tr><td>Raw pixels</td><td>2.1 / 8.2</td><td>4.0 / 13.5</td><td>7.6 / 20.1</td><td>7.2 / 20.3</td><td>12.3 / 31.7</td><td>18.9 / 41.5</td></tr>
+<tr><td>Supervised, frozen</td><td>13.6 / 33.7</td><td>24.4 / 48.6</td><td>29.0 / 53.9</td><td>14.2 / 35.6</td><td>29.0 / 57.7</td><td>37.8 / 67.0</td></tr>
+</table>
+<p class="cap" style="margin-top:-0.6mm"><b>Table A3.</b> Linear probe, top-1 and top-5, same runs as Table 1
+(k-NN top-5: <code>results/figures/b1_results_table.md</code>).</p>
+
+<figure><img src="../results/figures/b_tsne.png"></figure>
+<p class="cap"><b>Figure A5.</b> t-SNE of validation h for 10 random classes; titles give the cosine silhouette in
+the full feature space. SimCLR encoders (−0.017 to −0.024) are less mixed than the DAE (−0.048). The visible
+clusters (snorkel, organ) are classes with a typical colour or background.</p>
+<div class="page-break"></div>
+<figure><img src="../results/figures/b_retrieval.png" style="width:52%; margin:0 auto"></figure>
+<p class="cap" style="width:52%; margin-left:auto; margin-right:auto"><b>Figure A6.</b> Nearest neighbours (cosine on h)
+in the train split for four random test queries: best-recipe NT-Xent, default NT-Xent and the DAE. Green = same class;
+here none is, which shows how hard the task stays for a two-layer encoder. The SimCLR neighbours share the query's shape and
+texture (dark beetle-like objects for the spider), while the DAE's share its colour and brightness.</p>
+
+</body>
+</html>

@@ -1,0 +1,14 @@
+# B1/B2 figures and tables -> results/figures/. Reads results/pretrain_runs.csv, results/protocol.csv,
+# Part A's results/protocol.csv (PART_A_RESULTS) and the encoders below. Part A's DAE encoder is
+# optional: if ../part_a/checkpoints/ is empty (a fresh clone), it is skipped.
+MODEL_NAME: analyze
+RUN_NAME: analyze
+ENCODERS:
+  nt_xent: checkpoints/pretrain_nt_xent/encoder.pt
+  nt_logistic: checkpoints/pretrain_nt_logistic/encoder.pt
+  triplet: checkpoints/pretrain_triplet/encoder.pt
+  best: checkpoints/pretrain_best/encoder.pt
+  dae: ../part_a/checkpoints/pretrain_dae/encoder.pt
+  random: random
+ANALYSES: [tau_curves, table, align_uniform, batch_size, hard_negatives, heatmap, aug_examples, recipe,
+           invariance, tsne, retrieval]

@@ -1,0 +1,13 @@
+# B1: repeat one short run of each loss at batch size 64, with its tuned tau or m (BASE). The
+# batch-256 counterpart is the best entry of sweep_temperature, run in the same proxy setting.
+# Same epochs at both sizes, so batch 64 takes 4x more (smaller) steps; the learning rate is fixed.
+MODEL_NAME: sweep
+RUN_NAME: sweep_batch
+SWEEP_COMMON:
+  TRAIN_PER_CLASS: 150
+  NUM_EPOCHS: 30
+  KNN_BANK_PER_CLASS: 100
+SWEEP:
+  nt_xent_b64: {BASE: configs/pretrain_nt_xent.yaml, BATCH_SIZE: 64}
+  nt_logistic_b64: {BASE: configs/pretrain_nt_logistic.yaml, BATCH_SIZE: 64}
+  triplet_b64: {BASE: configs/pretrain_triplet.yaml, BATCH_SIZE: 64}

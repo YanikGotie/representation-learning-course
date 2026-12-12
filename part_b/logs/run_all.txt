@@ -1,0 +1,26 @@
+00:19 start sweep_temperature
+00:27 done  sweep_temperature
+Copying the tuned tau / m of each loss into configs/ (commit them):
+00:27 start sweep_batch
+00:30 done  sweep_batch
+00:30 start pretrain_nt_xent
+01:31 done  pretrain_nt_xent
+01:31 start evaluate_nt_xent
+01:52 done  evaluate_nt_xent
+01:52 start pretrain_nt_logistic
+02:54 done  pretrain_nt_logistic
+02:54 start evaluate_nt_logistic
+03:16 done  evaluate_nt_logistic
+03:16 start pretrain_triplet
+04:18 done  pretrain_triplet
+04:18 start evaluate_triplet
+04:34 done  evaluate_triplet
+04:34 start sweep_augment
+06:06 done  sweep_augment
+Copying the best recipe into configs/ (commit it):
+06:06 start pretrain_best
+07:04 done  pretrain_best
+07:04 start evaluate_best
+07:25 done  evaluate_best
+07:25 start analyze
+07:26 done  analyze

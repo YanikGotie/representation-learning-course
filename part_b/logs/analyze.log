@@ -1,0 +1,97 @@
+mode=analyze run_name=analyze dataset=tiny_imagenet
+Seed set to 42
+== tau_curves
+  wrote results/figures/b1_tau_curves.png
+  wrote results/figures/b1_tau_sweep.csv
+== table
+### Tiny-ImageNet: test top-1 / top-5 (%)
+
+|                     | k-NN        | LP 1%       | LP 10%      | LP 100%     |
+|:--------------------|:------------|:------------|:------------|:------------|
+| NT-Xent             | 18.2 / 36.5 | 5.9 / 17.7  | 17.1 / 37.7 | 22.8 / 46.9 |
+| NT-Logistic         | 16.6 / 34.1 | 5.6 / 17.4  | 15.4 / 35.5 | 20.9 / 43.9 |
+| Margin triplet      | 17.1 / 35.0 | 5.9 / 17.5  | 15.8 / 36.1 | 20.9 / 44.1 |
+| Best recipe         | 20.2 / 39.3 | 7.1 / 20.0  | 18.8 / 40.1 | 25.2 / 48.2 |
+| DAE (Part A)        | 7.1 / 18.1  | 2.3 / 8.6   | 5.6 / 16.8  | 9.4 / 24.9  |
+| Supervised (Part A) | 27.0 / 50.0 | 13.6 / 33.7 | 24.4 / 48.6 | 29.0 / 53.9 |
+| Random init         | 4.4 / 12.4  | 2.1 / 7.7   | 4.2 / 13.6  | 7.1 / 20.1  |
+| Raw pixels          | 6.1 / 15.5  | 2.1 / 8.2   | 4.0 / 13.5  | 7.6 / 20.1  |
+
+### CIFAR-100 (transfer): test top-1 / top-5 (%)
+
+|                     | k-NN        | LP 1%       | LP 10%      | LP 100%     |
+|:--------------------|:------------|:------------|:------------|:------------|
+| NT-Xent             | 33.7 / 59.3 | 12.2 / 32.1 | 28.7 / 57.6 | 36.5 / 65.4 |
+| NT-Logistic         | 31.6 / 57.3 | 12.3 / 32.0 | 27.8 / 56.3 | 35.3 / 64.0 |
+| Margin triplet      | 31.2 / 56.8 | 11.6 / 31.7 | 26.7 / 56.2 | 33.5 / 63.1 |
+| Best recipe         | 32.8 / 59.0 | 13.3 / 33.8 | 30.4 / 59.1 | 37.1 / 67.0 |
+| DAE (Part A)        | 20.1 / 42.8 | 7.0 / 20.9  | 14.5 / 34.4 | 21.3 / 45.5 |
+| Supervised (Part A) | 34.1 / 60.4 | 14.2 / 35.6 | 29.0 / 57.7 | 37.8 / 67.0 |
+| Random init         | 17.3 / 38.6 | 6.3 / 19.5  | 13.6 / 34.0 | 19.9 / 43.6 |
+| Raw pixels          | 18.6 / 40.9 | 7.2 / 20.3  | 12.3 / 31.7 | 18.9 / 41.5 |
+
+### Embedding statistics of z_hat on validation images (EVAL_AUGMENTATIONS views)
+alignment: lower = views closer; uniformity: lower = more spread; z_std: per-dimension std, z_std_ref = 1/sqrt(D) for fully spread unit vectors, ~0 = collapse
+
+|                | loss        | temperature   | margin   | augmentations        |   val_knn_top1 |   alignment |   uniformity |   z_std |   z_std_min |   z_std_ref |   h_std |
+|:---------------|:------------|:--------------|:---------|:---------------------|---------------:|------------:|-------------:|--------:|------------:|------------:|--------:|
+| NT-Xent        | nt_xent     | 0.05          | -        | crop+color+gray+blur |         0.1908 |      0.7608 |      -3.4189 |  0.0836 |      0.0686 |      0.0884 |  0.0437 |
+| NT-Logistic    | nt_logistic | 0.2           | -        | crop+color+gray+blur |         0.172  |      0.8678 |      -3.8127 |  0.0881 |      0.0731 |      0.0884 |  0.0468 |
+| Margin triplet | triplet     | -             | 0.1      | crop+color+gray+blur |         0.1728 |      0.5583 |      -2.7076 |  0.0747 |      0.0516 |      0.0884 |  0.0425 |
+| Best recipe    | nt_xent     | 0.05          | -        | crop+color           |         0.2075 |      0.9069 |      -3.3656 |  0.0842 |      0.0693 |      0.0884 |  0.0423 |
+
+  wrote results/figures/b1_results_table.md
+== align_uniform
+  wrote results/figures/b1_align_uniform.png
+== batch_size
+  wrote results/figures/b1_batch_size.csv
+       loss  temperature  margin  knn_b256  knn_b64  delta_pts  rel_change  z_std_b256  z_std_b64  minutes_b256  minutes_b64
+    nt_xent         0.05     0.5    0.1276   0.1228      -0.48     -0.0376      0.0724     0.0662        7.2357      12.8655
+nt_logistic         0.20     0.5    0.0977   0.0986       0.09      0.0092      0.0878     0.0877        6.9698      12.9490
+    triplet         0.50     0.1    0.1040   0.0950      -0.90     -0.0865      0.0621     0.0606       26.3590       2.1649
+  wrote results/figures/b1_batch_size.png
+== hard_negatives
+[tiny_imagenet] train 90000 | val 10000 | test 10000 | bank 90000
+  wrote results/figures/b1_hard_negatives.csv
+      model   weighting  temperature  margin    kind  share_top1pct  share_top10pct  uniform_top10pct  anchors_with_push  negatives_with_push  mean_pos_sim  mean_neg_sim  hardest_neg_sim
+    nt_xent     nt_xent         0.05     0.5 trained         0.5811          0.9282               0.1             1.0000               1.0000        0.6243        0.0944           0.5490
+    nt_xent     nt_xent         0.10     0.5  replay         0.1914          0.5918               0.1             1.0000               1.0000        0.6243        0.0944           0.5490
+    nt_xent     nt_xent         0.20     0.5  replay         0.0565          0.3043               0.1             1.0000               1.0000        0.6243        0.0944           0.5490
+    nt_xent     nt_xent         0.50     0.5  replay         0.0210          0.1650               0.1             1.0000               1.0000        0.6243        0.0944           0.5490
+    nt_xent     nt_xent         1.00     0.5  replay         0.0145          0.1296               0.1             1.0000               1.0000        0.6243        0.0944           0.5490
+nt_logistic nt_logistic         0.20     0.5 trained         0.0182          0.1619               0.1             1.0000               1.0000        0.5705       -0.0003           0.5759
+    triplet     triplet         0.50     0.1 trained         0.5130          0.8903               0.1             0.7324               0.0576        0.7190        0.2643           0.7162
+  wrote results/figures/b1_hard_negatives.png
+== heatmap
+  wrote results/figures/b2_heatmap.png
+  wrote results/figures/b2_ablation.csv
+== aug_examples
+[tiny_imagenet] train 90000 | val 10000 | test 10000 | bank 90000
+  wrote results/figures/b2_aug_examples.png
+== recipe
+  wrote results/figures/b2_recipe.csv
+      dataset setting   best  nt_xent  delta_pts
+     cifar100 LP 100% 0.3711   0.3654       0.57
+     cifar100    k-NN 0.3281   0.3371      -0.90
+tiny_imagenet LP 100% 0.2518   0.2283       2.35
+tiny_imagenet    k-NN 0.2019   0.1820       1.99
+  wrote results/figures/b2_recipe.png
+== invariance
+[tiny_imagenet] train 90000 | val 10000 | test 10000 | bank 90000
+  wrote results/figures/b2_invariance.csv
+        tag  random_pair_cos  crop  color  gray  blur  cutout
+    nt_xent            0.483 0.554  0.930 0.861 0.746   0.923
+nt_logistic            0.413 0.666  0.926 0.848 0.880   0.926
+    triplet            0.507 0.608  0.891 0.772 0.719   0.930
+       best            0.494 0.637  0.815 0.524 0.639   0.944
+        dae            0.331 0.479  0.688 0.910 0.984   0.936
+     random            0.613 0.361  0.680 0.884 0.897   0.892
+  wrote results/figures/b2_invariance.png
+== tsne
+[tiny_imagenet] train 90000 | val 10000 | test 10000 | bank 90000
+  wrote results/figures/b_tsne.png
+== retrieval
+[tiny_imagenet] train 90000 | val 10000 | test 10000 | bank 90000
+  wrote results/figures/b_retrieval.png
+
+Test results:

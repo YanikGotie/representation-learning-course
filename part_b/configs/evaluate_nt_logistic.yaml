@@ -1,0 +1,6 @@
+# B1: k-NN and linear probe (1/10/100% labels) of the nt_logistic encoder on Tiny-ImageNet and CIFAR-100.
+MODEL_NAME: evaluate
+RUN_NAME: evaluate_nt_logistic
+TAG: nt_logistic
+ENCODER_PATH: checkpoints/pretrain_nt_logistic/encoder.pt
+PROTOCOLS: [knn, linear_probe]

@@ -1,0 +1,6 @@
+# B1: k-NN and linear probe (1/10/100% labels) of the nt_xent encoder on Tiny-ImageNet and CIFAR-100.
+MODEL_NAME: evaluate
+RUN_NAME: evaluate_nt_xent
+TAG: nt_xent
+ENCODER_PATH: checkpoints/pretrain_nt_xent/encoder.pt
+PROTOCOLS: [knn, linear_probe]

@@ -1,0 +1,27 @@
+mode=sweep run_name=sweep_batch dataset=tiny_imagenet
+Seed set to 42
+[sweep] sweep_batch/nt_xent_b64: already done (val k-NN 0.1228), skipped
+[sweep] sweep_batch/nt_logistic_b64: already done (val k-NN 0.0986), skipped
+[sweep] sweep_batch/triplet_b64: {'BASE': 'configs/pretrain_triplet.yaml', 'BATCH_SIZE': 64}
+Seed set to 42
+[tiny_imagenet] train 30000 | val 10000 | test 10000 | bank 90000
+Using 16bit Automatic Mixed Precision (AMP)
+GPU available: True (mps), used: True
+TPU available: False, using: 0 TPU cores
+💡 Tip: For seamless cloud logging and experiment tracking, try installing [litlogger](https://pypi.org/project/litlogger/) to enable LitLogger, which logs metrics and artifacts automatically to the Lightning Experiments platform.
+<project>/.venv/lib/python3.12/site-packages/pytorch_lightning/callbacks/model_checkpoint.py:881: Checkpoint directory <project>/Project/representation-learning-course/part_b/checkpoints/sweep_batch/triplet_b64 exists and is not empty.
+Restoring states from the checkpoint path at checkpoints/sweep_batch/triplet_b64/last.ckpt
+Loading `train_dataloader` to estimate number of stepping batches.
+<project>/.venv/lib/python3.12/site-packages/pytorch_lightning/utilities/_pytree.py:21: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+<project>/.venv/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/data_connector.py:434: The 'train_dataloader' does not have many workers which may be a bottleneck. Consider increasing the value of the `num_workers` argument` to `num_workers=7` in the `DataLoader` to improve performance.
+Restored all states from the checkpoint at checkpoints/sweep_batch/triplet_b64/last.ckpt
+<project>/.venv/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/data_connector.py:434: The 'val_dataloader' does not have many workers which may be a bottleneck. Consider increasing the value of the `num_workers` argument` to `num_workers=7` in the `DataLoader` to improve performance.
+Starting to train!
+`Trainer.fit` stopped: `max_epochs=30` reached.
+Training is done.
+<project>/.venv/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/data_connector.py:434: The 'test_dataloader' does not have many workers which may be a bottleneck. Consider increasing the value of the `num_workers` argument` to `num_workers=7` in the `DataLoader` to improve performance.
+
+Test results:
+  sweep_batch/nt_xent_b64                  val k-NN top-1 0.1228
+  sweep_batch/nt_logistic_b64              val k-NN top-1 0.0986
+  sweep_batch/triplet_b64                  val k-NN top-1 0.0950

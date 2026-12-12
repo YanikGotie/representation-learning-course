@@ -1,0 +1,52 @@
+mode=sweep run_name=sweep_temperature dataset=tiny_imagenet
+Seed set to 42
+[sweep] sweep_temperature/nt_xent_t0.02: {'CONTRASTIVE_LOSS': 'nt_xent', 'TEMPERATURE': 0.02}
+Seed set to 42
+[tiny_imagenet] train 30000 | val 10000 | test 10000 | bank 90000
+Using 16bit Automatic Mixed Precision (AMP)
+GPU available: True (mps), used: True
+TPU available: False, using: 0 TPU cores
+💡 Tip: For seamless cloud logging and experiment tracking, try installing [litlogger](https://pypi.org/project/litlogger/) to enable LitLogger, which logs metrics and artifacts automatically to the Lightning Experiments platform.
+<project>/.venv/lib/python3.12/site-packages/pytorch_lightning/callbacks/model_checkpoint.py:881: Checkpoint directory <project>/Project/representation-learning-course/part_b/checkpoints/sweep_temperature/nt_xent_t0.02 exists and is not empty.
+Loading `train_dataloader` to estimate number of stepping batches.
+<project>/.venv/lib/python3.12/site-packages/pytorch_lightning/utilities/_pytree.py:21: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+<project>/.venv/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/data_connector.py:434: The 'train_dataloader' does not have many workers which may be a bottleneck. Consider increasing the value of the `num_workers` argument` to `num_workers=7` in the `DataLoader` to improve performance.
+<project>/.venv/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/data_connector.py:434: The 'val_dataloader' does not have many workers which may be a bottleneck. Consider increasing the value of the `num_workers` argument` to `num_workers=7` in the `DataLoader` to improve performance.
+Starting to train!
+`Trainer.fit` stopped: `max_epochs=30` reached.
+Training is done.
+<project>/.venv/lib/python3.12/site-packages/pytorch_lightning/trainer/connectors/data_connector.py:434: The 'test_dataloader' does not have many workers which may be a bottleneck. Consider increasing the value of the `num_workers` argument` to `num_workers=7` in the `DataLoader` to improve performance.
+[sweep] sweep_temperature/nt_xent_t0.05: already done (val k-NN 0.1276), skipped
+[sweep] sweep_temperature/nt_xent_t0.1: already done (val k-NN 0.1164), skipped
+[sweep] sweep_temperature/nt_xent_t0.2: already done (val k-NN 0.0956), skipped
+[sweep] sweep_temperature/nt_xent_t0.5: already done (val k-NN 0.0741), skipped
+[sweep] sweep_temperature/nt_xent_t1.0: already done (val k-NN 0.0700), skipped
+[sweep] sweep_temperature/nt_logistic_t0.05: already done (val k-NN 0.0722), skipped
+[sweep] sweep_temperature/nt_logistic_t0.1: already done (val k-NN 0.0901), skipped
+[sweep] sweep_temperature/nt_logistic_t0.2: already done (val k-NN 0.0977), skipped
+[sweep] sweep_temperature/nt_logistic_t0.5: already done (val k-NN 0.0796), skipped
+[sweep] sweep_temperature/nt_logistic_t1.0: already done (val k-NN 0.0737), skipped
+[sweep] sweep_temperature/triplet_m0.1: already done (val k-NN 0.1040), skipped
+[sweep] sweep_temperature/triplet_m0.25: already done (val k-NN 0.1003), skipped
+[sweep] sweep_temperature/triplet_m0.5: already done (val k-NN 0.0865), skipped
+[sweep] sweep_temperature/triplet_m1.0: already done (val k-NN 0.0732), skipped
+[sweep] wrote results/best_configs/pretrain_nt_logistic.yaml (best tau = 0.2 of the nt_logistic sweep (val k-NN top-1 0.0977))
+[sweep] wrote results/best_configs/pretrain_nt_xent.yaml (best tau = 0.05 of the nt_xent sweep (val k-NN top-1 0.1276))
+[sweep] wrote results/best_configs/pretrain_triplet.yaml (best m = 0.1 of the triplet sweep (val k-NN top-1 0.1040))
+
+Test results:
+  sweep_temperature/nt_xent_t0.02          val k-NN top-1 0.1217
+  sweep_temperature/nt_xent_t0.05          val k-NN top-1 0.1276
+  sweep_temperature/nt_xent_t0.1           val k-NN top-1 0.1164
+  sweep_temperature/nt_xent_t0.2           val k-NN top-1 0.0956
+  sweep_temperature/nt_xent_t0.5           val k-NN top-1 0.0741
+  sweep_temperature/nt_xent_t1.0           val k-NN top-1 0.0700
+  sweep_temperature/nt_logistic_t0.05      val k-NN top-1 0.0722
+  sweep_temperature/nt_logistic_t0.1       val k-NN top-1 0.0901
+  sweep_temperature/nt_logistic_t0.2       val k-NN top-1 0.0977
+  sweep_temperature/nt_logistic_t0.5       val k-NN top-1 0.0796
+  sweep_temperature/nt_logistic_t1.0       val k-NN top-1 0.0737
+  sweep_temperature/triplet_m0.1           val k-NN top-1 0.1040
+  sweep_temperature/triplet_m0.25          val k-NN top-1 0.1003
+  sweep_temperature/triplet_m0.5           val k-NN top-1 0.0865
+  sweep_temperature/triplet_m1.0           val k-NN top-1 0.0732

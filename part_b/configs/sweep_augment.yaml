@@ -1,0 +1,33 @@
+# B2: augmentation ablation with NT-Xent and its tuned tau (BASE), everything else fixed, in the
+# PROXY setting (150 images/class, 30 epochs). (1) every augmentation alone, (2) every pair -> the
+# heatmap of SimCLR Fig. 5, plus all five together and the SimCLR default recipe as anchors.
+# In the ablation every chosen augmentation is always applied (probability 1), so each cell measures
+# the augmentation itself; the crop always includes a random horizontal flip.
+# Writes results/best_configs/pretrain_best.yaml: the best recipe with the best full-setting loss.
+MODEL_NAME: sweep
+RUN_NAME: sweep_augment
+SWEEP_WRITE: best_recipe
+SWEEP_COMMON:
+  TRAIN_PER_CLASS: 150
+  NUM_EPOCHS: 30
+  KNN_BANK_PER_CLASS: 100
+  BATCH_SIZE: 256
+  AUG_PROBS: {color: 1.0, gray: 1.0, blur: 1.0, cutout: 1.0}
+SWEEP:
+  crop: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [crop]}
+  color: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [color]}
+  gray: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [gray]}
+  blur: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [blur]}
+  cutout: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [cutout]}
+  crop+color: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [crop, color]}
+  crop+gray: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [crop, gray]}
+  crop+blur: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [crop, blur]}
+  crop+cutout: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [crop, cutout]}
+  color+gray: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [color, gray]}
+  color+blur: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [color, blur]}
+  color+cutout: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [color, cutout]}
+  gray+blur: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [gray, blur]}
+  gray+cutout: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [gray, cutout]}
+  blur+cutout: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [blur, cutout]}
+  all_five: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [crop, color, gray, blur, cutout]}
+  simclr_default: {BASE: configs/pretrain_nt_xent.yaml, AUGMENTATIONS: [crop, color, gray, blur], AUG_PROBS: {}}

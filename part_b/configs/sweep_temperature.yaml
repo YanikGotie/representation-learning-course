@@ -1,0 +1,30 @@
+# B1: tune the one free number of each loss, in the PROXY setting (150 images/class = 30k, 30 epochs).
+# Everything else is fixed and identical across losses: encoder, projection head, the SimCLR default
+# view recipe, batch size 256, AdamW lr 1e-3, weight decay 1e-4. Selection = validation k-NN top-1.
+# tau for nt_xent and nt_logistic (0.05, then 0.02 for NT-Xent, added when the best tau was at the
+# low edge of the grid, so the optimum is bracketed), the margin m for the triplet loss (on cosine similarities).
+# Writes results/best_configs/pretrain_{nt_xent,nt_logistic,triplet}.yaml (copy them over configs/).
+MODEL_NAME: sweep
+RUN_NAME: sweep_temperature
+SWEEP_WRITE: per_loss
+SWEEP_COMMON:
+  TRAIN_PER_CLASS: 150
+  NUM_EPOCHS: 30
+  KNN_BANK_PER_CLASS: 100
+  BATCH_SIZE: 256
+SWEEP:
+  nt_xent_t0.02: {CONTRASTIVE_LOSS: nt_xent, TEMPERATURE: 0.02}
+  nt_xent_t0.05: {CONTRASTIVE_LOSS: nt_xent, TEMPERATURE: 0.05}
+  nt_xent_t0.1: {CONTRASTIVE_LOSS: nt_xent, TEMPERATURE: 0.1}
+  nt_xent_t0.2: {CONTRASTIVE_LOSS: nt_xent, TEMPERATURE: 0.2}
+  nt_xent_t0.5: {CONTRASTIVE_LOSS: nt_xent, TEMPERATURE: 0.5}
+  nt_xent_t1.0: {CONTRASTIVE_LOSS: nt_xent, TEMPERATURE: 1.0}
+  nt_logistic_t0.05: {CONTRASTIVE_LOSS: nt_logistic, TEMPERATURE: 0.05}
+  nt_logistic_t0.1: {CONTRASTIVE_LOSS: nt_logistic, TEMPERATURE: 0.1}
+  nt_logistic_t0.2: {CONTRASTIVE_LOSS: nt_logistic, TEMPERATURE: 0.2}
+  nt_logistic_t0.5: {CONTRASTIVE_LOSS: nt_logistic, TEMPERATURE: 0.5}
+  nt_logistic_t1.0: {CONTRASTIVE_LOSS: nt_logistic, TEMPERATURE: 1.0}
+  triplet_m0.1: {CONTRASTIVE_LOSS: triplet, TRIPLET_MARGIN: 0.1}
+  triplet_m0.25: {CONTRASTIVE_LOSS: triplet, TRIPLET_MARGIN: 0.25}
+  triplet_m0.5: {CONTRASTIVE_LOSS: triplet, TRIPLET_MARGIN: 0.5}
+  triplet_m1.0: {CONTRASTIVE_LOSS: triplet, TRIPLET_MARGIN: 1.0}
