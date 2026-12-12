@@ -1,4 +1,5 @@
 pytorch-lightning
+torchvision  # CIFAR-100 download and the image grids in TensorBoard; preinstalled on Colab, not elsewhere
 torchmetrics
 tensorboard
 matplotlib

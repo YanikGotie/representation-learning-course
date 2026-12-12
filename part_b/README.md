@@ -20,6 +20,20 @@ A run's YAML file overrides the defaults in `config.py` (same UPPERCASE names). 
 `checkpoints/<RUN_NAME>/config.yaml`. On Colab, [`colab_train.ipynb`](colab_train.ipynb) only clones
 the repo (`part_b/` and `part_a/results/`), installs it and runs `train.py`.
 
+## Rerun from a fresh clone
+
+Tested on a fresh clone with a new Python 3.12 virtual environment and nothing else installed.
+
+1. `pip install -r requirements.txt` (about 2 minutes). The data needs about 3 GB of disk.
+2. Quick check, a few minutes: `python train.py --config configs/pretrain_nt_xent.yaml --set NUM_EPOCHS=2 TRAIN_PER_CLASS=20`.
+   The first run downloads Tiny-ImageNet and CIFAR-100 into `dataset/` by itself; there is no manual data step.
+3. The report's final numbers, about 7 hours on an Apple M1 Pro: `bash run_all.sh`. The sweeps find their 37 runs
+   already logged in `results/pretrain_runs.csv`, skip them (they finish in seconds) and choose τ, m and the recipe
+   from those logged numbers. Everything after that is retrained: the four full-setting models, every evaluation and
+   every figure.
+4. Everything from scratch, sweeps included, about 9.5 hours: `mv results results_logged`, then `bash run_all.sh`.
+5. `tensorboard --logdir logs/tensorboard` shows the committed logs; your own runs write to `tb_logs/`.
+
 ## What changed from Part A
 
 | Part A | part_b | Why |
